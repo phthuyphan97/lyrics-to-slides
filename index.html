@@ -265,6 +265,7 @@
 
     <div class="opts">
       <label class="opt"><span><b data-i18n="optTwo"></b><small data-i18n="optTwoSub"></small></span><input type="checkbox" id="twoVisual"></label>
+      <label class="opt"><span><b data-i18n="optWords"></b><small data-i18n="optWordsSub"></small></span><input type="checkbox" id="splitWords" checked></label>
       <label class="opt"><span><b data-i18n="optTitle"></b><small data-i18n="optTitleSub"></small></span><input type="checkbox" id="titleSlide"></label>
       <label class="opt"><span><b data-i18n="optBlank"></b><small data-i18n="optBlankSub"></small></span><input type="checkbox" id="blankEnd" checked></label>
       <label class="opt"><span><b data-i18n="optLabels"></b><small>[Chorus], Verse 1:, ĐK:</small></span><input type="checkbox" id="skipLabels" checked></label>
@@ -419,7 +420,7 @@
 
   /** Trả về mảng slide; mỗi slide = mảng các dòng hiển thị. */
   let lastStats = { lines: 0, wrapped: 0 };
-  function buildSlides(text, skipLabels, twoVisual) {
+  function buildSlides(text, skipLabels, twoVisual, splitWords) {
     lastStats = { lines: 0, wrapped: 0 };
     const rawLines = text.replace(/\r\n?/g, "\n").split("\n");
     const lines = mergeContinuationLines(rawLines);
@@ -488,14 +489,64 @@
       }
       if (slide.length) slides.push(slide);
     }
-    return slides.map(s => s.map(display));
+    const out = slides.map(s => s.map(display));
+    return splitWords ? out.flatMap(s => splitByWordCount(s)) : out;
+  }
+
+  // ---------- Tự tách slide quá nhiều chữ (ProPresenter cỡ 95 to hơn PowerPoint) ----------
+  const MAX_WORDS_PER_SLIDE = 12;
+  const isWord = (w) => /[\p{L}\p{N}]/u.test(w);
+  const countWords = (lines) => lines.reduce((n, l) => n + l.split(" ").filter(isWord).length, 0);
+
+  /**
+   * Slide có hơn 12 chữ → chia thành nhiều slide tại điểm tự nhiên nhất:
+   * ưu tiên sau dấu chấm/chấm than/hỏi, rồi dấu phẩy, chỗ xuống dòng, trước chữ viết hoa;
+   * đồng thời cố gắng chia đều số chữ 2 bên. Mỗi phần được ngắt dòng lại cho vừa khung.
+   */
+  function splitByWordCount(lines) {
+    if (countWords(lines) <= MAX_WORDS_PER_SLIDE) return [lines];
+    // Trải phẳng thành danh sách chữ, ghi lại chữ nào kết thúc 1 dòng
+    const words = [];
+    lines.forEach(l => l.split(" ").filter(Boolean).forEach((w, i, arr) =>
+      words.push({ w, endOfLine: i === arr.length - 1 })));
+    if (words.length < 2) return [lines];
+
+    // Số chữ thật (bỏ ký hiệu) tính đến hết vị trí k
+    const real = [];
+    words.forEach((x, i) => { real[i] = (i ? real[i - 1] : 0) + (isWord(x.w) ? 1 : 0); });
+    const total = real[words.length - 1];
+
+    let best = null;
+    for (let k = 1; k < words.length; k++) {
+      const left = real[k - 1], right = total - left;
+      if (!left || !right) continue;
+      const prevW = words[k - 1].w, nextW = words[k].w;
+      let score = Math.abs(left - right);
+      if (/[.!?…]["'”’)]*$/.test(prevW)) score -= 6;        // hết câu
+      else if (/[,;:–—]["'”’)]*$/.test(prevW)) score -= 4;  // dấu phẩy
+      if (words[k - 1].endOfLine) score -= 3;                // vốn đã xuống dòng ở đây
+      if (/^["'“‘(]*\p{Lu}/u.test(nextW)) score -= 3;        // chữ sau viết hoa → đầu câu mới
+      const p = clean(prevW), n = clean(nextW);
+      if (LEADING_WORDS.has(p)) score += 3;                  // đừng để "và", "the"... cuối slide
+      if (COMPOUNDS.has(p + " " + n)) score += 5;            // không tách từ ghép
+      if (left > MAX_WORDS_PER_SLIDE) score += 2;            // phần nào vẫn quá dài → phải chia tiếp
+      if (right > MAX_WORDS_PER_SLIDE) score += 2;
+      if (!best || score < best.score) best = { score, k };
+    }
+    if (!best) return [lines];
+
+    // Mỗi phần ngắn hơn → gộp lại rồi ngắt dòng lại cho cân đối (tránh dòng lẻ "For all")
+    const toLines = (ws) => wrapLine(ws.map(x => x.w).join(" "));
+    const a = toLines(words.slice(0, best.k)), b = toLines(words.slice(best.k));
+    return [...splitByWordCount(a), ...splitByWordCount(b)];
   }
 
   function escapeHtml(s) {
     return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   }
 
-  const currentSlides = () => buildSlides($("lyrics").value, $("skipLabels").checked, $("twoVisual").checked);
+  const currentSlides = () =>
+    buildSlides($("lyrics").value, $("skipLabels").checked, $("twoVisual").checked, $("splitWords").checked);
 
   function renderPreview() {
     const slides = currentSlides();
@@ -556,8 +607,8 @@
     }
   }
 
-  ["lyrics", "skipLabels", "twoVisual"].forEach(id => $(id).addEventListener("input", renderPreview));
-  ["skipLabels", "twoVisual"].forEach(id => $(id).addEventListener("change", renderPreview));
+  ["lyrics", "skipLabels", "twoVisual", "splitWords"].forEach(id => $(id).addEventListener("input", renderPreview));
+  ["skipLabels", "twoVisual", "splitWords"].forEach(id => $(id).addEventListener("change", renderPreview));
   $("makeBtn").addEventListener("click", makePptx);
 
   // ---------- Đọc file PowerPoint có sẵn → lấy lời → ngắt lại ----------
@@ -669,6 +720,7 @@
       lyricsLabel: "Lời bài hát",
       lyricsPh: "Dán lời bài hát vào đây...\n\nMỗi dòng = 1 câu hát.\nĐể 1 dòng trống giữa các đoạn (verse / chorus).",
       optTwo: "Tối đa 2 dòng / slide", optTwoSub: "Câu dài bị ngắt sẽ nằm riêng 1 slide",
+      optWords: "Tự tách slide trên 12 chữ", optWordsSub: "Chia đôi tại dấu câu / chữ viết hoa (hợp với ProPresenter cỡ 95)",
       optTitle: "Slide tiêu đề", optTitleSub: "Thêm tên bài hát ở slide đầu",
       optBlank: "Slide trống ở cuối", optBlankSub: "Một slide đen để kết thúc",
       optLabels: "Bỏ nhãn đoạn",
@@ -697,6 +749,7 @@
       lyricsLabel: "Lyrics",
       lyricsPh: "Paste the lyrics here...\n\nEach line = 1 lyric line.\nLeave a blank line between sections (verse / chorus).",
       optTwo: "Max 2 lines / slide", optTwoSub: "A long line that wraps gets its own slide",
+      optWords: "Auto-split slides over 12 words", optWordsSub: "Splits at punctuation / capitalized words (fits ProPresenter size 95)",
       optTitle: "Title slide", optTitleSub: "Show the song title on the first slide",
       optBlank: "Blank slide at end", optBlankSub: "A black slide to finish",
       optLabels: "Remove section labels",
