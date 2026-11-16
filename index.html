@@ -308,9 +308,14 @@
 
   const $ = (id) => document.getElementById(id);
 
-  // Đo bề rộng chữ thật bằng canvas (Arial Bold 45 → đơn vị pt)
+  // Đo bề rộng chữ thật bằng canvas (Arial Bold → đơn vị pt).
+  // ProPresenter 7 (màn hình 1920×1080) thường áp theme Arial Bold 95 → tương đương
+  // 95 × (960pt / 1920px) = 47.5pt trên slide 13.333in. Đo theo cỡ lớn hơn để mỗi dòng
+  // vẫn vừa khung khi vào ProPresenter, không bị ProPresenter tự ngắt thêm.
+  const PROPRESENTER_W_PX = 1920, PROPRESENTER_FONT = 95;
+  const MEASURE_PT = Math.max(FONT_PT, PROPRESENTER_FONT * (SLIDE_W_IN * 72) / PROPRESENTER_W_PX);
   const ctx = document.createElement("canvas").getContext("2d");
-  ctx.font = `bold ${FONT_PT}px Arial`;
+  ctx.font = `bold ${MEASURE_PT}px Arial`;
   const measure = (s) => ctx.measureText(s.split(GLUE).join(" ")).width;
 
   const LABEL_RE = /^\s*(\[.*\]|(verse|chorus|bridge|pre[- ]?chorus|intro|outro|tag|ending|interlude|refrain|v\d+|c\d+|đk|điệp khúc|phiên khúc|pk|câu|đoạn)\s*\d*\s*[:.\-]?\s*(x\s*\d+)?)\s*$/i;
@@ -509,6 +514,7 @@
     x: 0, y: 0, w: "100%", h: "100%",
     fontFace: "Arial", fontSize: FONT_PT, bold: true, color: "FFFFFF",
     align: "center", valign: "middle", margin: MARGIN_IN * 72, fit: "none",
+    lineSpacingMultiple: 1.0, paraSpaceBefore: 0, paraSpaceAfter: 0,
   };
 
   async function makePptx() {
@@ -527,8 +533,11 @@
       const slide = pptx.addSlide({ masterName: "LYRICS" });
       slide.background = { color: "000000" };
       slide.addText(
-        // khoảng trắng không ngắt → PowerPoint không tự xuống dòng giữa cụm từ
-        lines.map((l, i) => ({ text: l.split(" ").join(NBSP), options: { breakLine: i < lines.length - 1 } })),
+        // Tất cả các dòng nằm trong CÙNG 1 đoạn văn, ngăn bằng ngắt dòng mềm (<a:br/>):
+        // → khoảng cách dòng luôn đều nhau, dù là dòng tự xuống hay dòng ngắt bằng Enter.
+        // Dùng khoảng trắng thường (không dùng NBSP) → nếu ProPresenter/PowerPoint có phải
+        // tự xuống dòng thì cũng chỉ ngắt giữa 2 chữ, không bao giờ ngắt giữa 1 chữ (vd. "nơ|i").
+        lines.map((l, i) => ({ text: l, options: i > 0 ? { softBreakBefore: true } : {} })),
         TEXT_STYLE
       );
     };
