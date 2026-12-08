@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lyrics to Slides (Worship Team)</title>
-<meta name="description" content="Tạo slide PowerPoint lời bài hát thánh ca cho Worship Team & ProPresenter 7 — tự ngắt dòng đẹp, nền đen, chữ trắng Arial Bold 60, hỗ trợ đọc lại file .pptx.">
+<meta name="description" content="Tạo slide PowerPoint lời bài hát thánh ca cho Worship Team & ProPresenter 7 — tự ngắt dòng đẹp, nền đen, chữ trắng Arial Bold 47.5 (= ProPresenter 95), hỗ trợ đọc lại file .pptx.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Lyrics to Slides (Worship Team)">
 <meta property="og:description" content="Tạo slide PowerPoint lời bài hát thánh ca nhanh chóng cho Worship Team & ProPresenter 7.">
@@ -113,13 +113,13 @@
   .stat span { display: block; font-size: 11px; color: var(--muted); }
   .stat b { display: block; font-size: 18px; font-weight: 600; margin-top: 2px; color: var(--green); }
 
-  /* ---------- Xem trước slide (đúng tỉ lệ: 13.333in, chữ 60pt, lề 0.3in) ---------- */
+  /* ---------- Xem trước slide (đúng tỉ lệ: 13.333in, chữ 47.5pt, lề 0.3in) ---------- */
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 20px; }
   .slide { position: relative; aspect-ratio: 16/9; background: #000; color: #fff; border-radius: 16px;
            container-type: inline-size; overflow: hidden; box-shadow: var(--raise); }
   .slide .body { position: absolute; inset: 0; padding: 2.25cqw; display: flex; flex-direction: column;
            justify-content: center; align-items: center; text-align: center;
-           font-family: Arial, sans-serif; font-weight: bold; font-size: 6.25cqw; line-height: 1.2; }
+           font-family: Arial, sans-serif; font-weight: bold; font-size: 4.9479cqw; line-height: 1.2; }
   .slide .body div { max-width: 100%; overflow-wrap: anywhere; }
   .slide .num { position: absolute; top: 10px; left: 10px; z-index: 1; display: flex; align-items: center; gap: 5px;
            font: 500 10px "Poppins", Arial, sans-serif; color: #ddd; background: rgba(255,255,255,.12);
@@ -284,7 +284,7 @@
   </div>
   <div class="right">
     <div class="spec" aria-label="Slide format specifications">
-      <span data-i18n="specBg">Nền đen</span><span>Arial Bold 60</span><span data-i18n="specColor">Chữ trắng</span><span data-i18n="specAlign">Canh giữa</span><span data-i18n="specLines">2 câu / slide</span>
+      <span data-i18n="specBg">Nền đen</span><span>Arial Bold 47.5 (= ProPresenter 95)</span><span data-i18n="specColor">Chữ trắng</span><span data-i18n="specAlign">Canh giữa</span><span data-i18n="specLines">2 câu / slide</span>
     </div>
     <div class="lang" role="group" aria-label="Language">
       <button type="button" data-lang="vi" aria-pressed="true">VI</button>
@@ -321,7 +321,7 @@
              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 15.5V3.5"/><path d="M6.5 9 12 3.5 17.5 9"/><path d="M4.5 20.5h15"/></svg>
         <b data-i18n="dropTitle">Chọn hoặc kéo thả file PowerPoint</b>
-        <small data-i18n="dropSub">File .pptx có sẵn: lời sẽ được ngắt lại<br>2 câu / slide, nền đen, Arial Bold 60</small>
+        <small data-i18n="dropSub">File .pptx có sẵn: lời sẽ được ngắt lại<br>2 câu / slide, nền đen, Arial Bold 47.5</small>
       </label>
       <p class="import-status" id="importStatus" role="status" aria-live="polite"></p>
     </div>
@@ -363,8 +363,9 @@
 
 <script>
   const LYRIC_LINES_PER_SLIDE = 2;
-  const MAX_VISUAL_LINES = 3; // tối đa 3 dòng × 60pt / slide (vừa gọn trong slide 7.5in)
-  const FONT_PT = 60;
+  const MAX_VISUAL_LINES = 3; // tối đa 3 dòng × 47.5pt / slide (vừa gọn trong slide 7.5in)
+  // 47.5pt trên slide 13.333in (960pt) = cỡ 95 trên màn hình ProPresenter 1920×1080 (phóng ×2)
+  const FONT_PT = 47.5;
   const SLIDE_W_IN = 13.333, MARGIN_IN = 0.3;
   // Bề rộng tối đa của 1 dòng (pt), chừa 6% an toàn
   const MAX_LINE_PT = (SLIDE_W_IN - 2 * MARGIN_IN) * 72 * 0.94;
@@ -710,7 +711,7 @@
 
     const pptx = new PptxGenJS();
     // 16:9 khổ rộng 13.333 × 7.5 in — khớp đúng với phép đo ngắt dòng & phần xem trước.
-    // (LAYOUT_16x9 chỉ rộng 10in → chữ 60pt bị tràn, Google Slides phải ngắt giữa chữ)
+    // (LAYOUT_16x9 chỉ rộng 10in → chữ lớn bị tràn, Google Slides phải ngắt giữa chữ)
     pptx.layout = "LAYOUT_WIDE";
     pptx.title = title || "Lyrics";
     pptx.defineSlideMaster({ title: "LYRICS", background: { color: "000000" } });
@@ -950,7 +951,7 @@
       catCheer: "Slide của bạn đã xong nè! 👍",
       tabPaste: "Dán lời", tabPptx: "Từ file PowerPoint",
       dropTitle: "Chọn hoặc kéo thả file PowerPoint",
-      dropSub: "File .pptx có sẵn: lời sẽ được ngắt lại<br>2 câu / slide, nền đen, Arial Bold 60",
+      dropSub: "File .pptx có sẵn: lời sẽ được ngắt lại<br>2 câu / slide, nền đen, Arial Bold 47.5",
       importing: "Đang đọc file…",
       importDone: "✓ Đã đọc <b>{file}</b>: {slides} slide → {lines} câu hát.<br>Xem trước bên phải; muốn sửa lời thì qua tab <b>Dán lời</b>.",
       importEmpty: "Không tìm thấy chữ nào trong file này.",
@@ -983,7 +984,7 @@
       catCheer: "Your slides are ready! 👍",
       tabPaste: "Paste lyrics", tabPptx: "From PowerPoint",
       dropTitle: "Choose or drop a PowerPoint file",
-      dropSub: "An existing .pptx: lyrics are re-split<br>2 lines / slide, black background, Arial Bold 60",
+      dropSub: "An existing .pptx: lyrics are re-split<br>2 lines / slide, black background, Arial Bold 47.5",
       importing: "Reading file…",
       importDone: "✓ Read <b>{file}</b>: {slides} slides → {lines} lyric lines.<br>Preview on the right; to edit the lyrics, use the <b>Paste lyrics</b> tab.",
       importEmpty: "No text found in this file.",
