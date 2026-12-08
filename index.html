@@ -329,6 +329,7 @@
     <div class="opts">
       <label class="opt"><span><b data-i18n="optTwo">Tối đa 2 dòng / slide</b><small data-i18n="optTwoSub">Câu dài bị ngắt sẽ nằm riêng 1 slide</small></span><input type="checkbox" id="twoVisual"></label>
       <label class="opt"><span><b data-i18n="optWords">Tự tách slide trên 12 chữ</b><small data-i18n="optWordsSub">Chia đôi tại dấu câu / chữ viết hoa (hợp với ProPresenter cỡ 95)</small></span><input type="checkbox" id="splitWords" checked></label>
+      <label class="opt"><span><b data-i18n="optCaps">Viết hoa tất cả (ALL CAPS)</b><small data-i18n="optCapsSub">Chuyển toàn bộ slide sang chữ in hoa</small></span><input type="checkbox" id="allCaps" checked></label>
       <label class="opt"><span><b data-i18n="optTitle">Slide tiêu đề</b><small data-i18n="optTitleSub">Thêm tên bài hát ở slide đầu</small></span><input type="checkbox" id="titleSlide"></label>
       <label class="opt"><span><b data-i18n="optBlank">Slide trống ở cuối</b><small data-i18n="optBlankSub">Một slide đen để kết thúc</small></span><input type="checkbox" id="blankEnd" checked></label>
       <label class="opt"><span><b data-i18n="optLabels">Bỏ nhãn đoạn</b><small>[Chorus], Verse 1:, ĐK:</small></span><input type="checkbox" id="skipLabels" checked></label>
@@ -398,7 +399,9 @@
   const MEASURE_PT = Math.max(FONT_PT, PROPRESENTER_FONT * (SLIDE_W_IN * 72) / PROPRESENTER_W_PX);
   const ctx = document.createElement("canvas").getContext("2d");
   ctx.font = `bold ${MEASURE_PT}px Arial`;
-  const measure = (s) => ctx.measureText(s.split(GLUE).join(" ")).width;
+  const toDisplayCase = (s, allCaps) => (allCaps ? s.toLocaleUpperCase("vi") : s);
+  const measure = (s, allCaps = false) =>
+    ctx.measureText(toDisplayCase(s.split(GLUE).join(" "), allCaps)).width;
 
   const LABEL_RE = /^\s*(\[[^\]]+\]|(verse|chorus|bridge|pre[- ]?chorus|intro|outro|tag|ending|interlude|refrain|v\d+|c\d+|đk|điệp khúc|phiên khúc|pk|câu|đoạn)\s*\d*\s*[:.\-]?\s*(x\s*\d+)?)\s*$/i;
   const PUNCT_END = /[,;:.!?…–—]$/;
@@ -425,15 +428,15 @@
    * Ngắt 1 câu thành các dòng hiển thị vừa khung, không để chữ lẻ loi.
    * Ưu tiên ngắt sau dấu câu; nếu không có thì chia đôi cân bằng nhất.
    */
-  function wrapLine(line) {
-    if (measure(line) <= MAX_LINE_PT) return [line];
+  function wrapLine(line, allCaps = false) {
+    if (measure(line, allCaps) <= MAX_LINE_PT) return [line];
     const words = line.split(" ");
     if (words.length < 2) return [line];
 
     let best = null;
     for (let k = 1; k < words.length; k++) {
       const a = words.slice(0, k).join(" "), b = words.slice(k).join(" ");
-      const wa = measure(a), wb = measure(b);
+      const wa = measure(a, allCaps), wb = measure(b, allCaps);
       const fits = wa <= MAX_LINE_PT && wb <= MAX_LINE_PT;
       // điểm càng thấp càng tốt
       let score = Math.abs(wa - wb);
@@ -445,7 +448,7 @@
       if (!fits) score += MAX_LINE_PT * 10;
       if (!best || score < best.score) best = { score, a, b };
     }
-    return [...wrapLine(best.a), ...wrapLine(best.b)];
+    return [...wrapLine(best.a, allCaps), ...wrapLine(best.b, allCaps)];
   }
 
   // Đánh dấu dòng bắt đầu bằng phím Enter của người dùng (khác với dòng tự xuống vì quá dài)
@@ -494,7 +497,7 @@
 
   /** Trả về mảng slide; mỗi slide = mảng các dòng hiển thị. */
   let lastStats = { lines: 0, wrapped: 0 };
-  function buildSlides(text, skipLabels, twoVisual, splitWords) {
+  function buildSlides(text, skipLabels, twoVisual, splitWords, allCaps = false) {
     lastStats = { lines: 0, wrapped: 0 };
     const rawLines = sanitizeXmlText(text).replace(/\r\n?/g, "\n").split("\n");
     // Ô dán lời: tôn trọng tuyệt đối phím Enter → mỗi dòng giữ nguyên là 1 câu riêng, không tự gộp.
@@ -524,7 +527,7 @@
 
       for (const sentence of sec) {
         lastStats.lines++;
-        const visualLines = wrapLine(sentence);
+        const visualLines = wrapLine(sentence, allCaps);
         if (visualLines.length > 1) lastStats.wrapped++;
         visualLines[0] = HARD + visualLines[0];
 
@@ -562,10 +565,10 @@
     }
 
     // Giữ nguyên dấu ~ trong quá trình tách theo số chữ để không cắt giữa cụm từ đã gắn
-    let processed = splitWords ? slides.flatMap(s => splitByWordCount(s)) : slides;
+    let processed = splitWords ? slides.flatMap(s => splitByWordCount(s, allCaps)) : slides;
     // Chốt chặn cuối: không slide nào quá 3 dòng (hoặc 2 nếu bật "Tối đa 2 dòng"), chia đều các phần
     processed = processed.flatMap(s => chunkEvenly(s, maxPerSlide));
-    return processed.map(s => s.map(display));
+    return processed.map(s => s.map(l => toDisplayCase(display(l), allCaps)));
   }
 
   /** Chia mảng dòng thành các phần ≤ max dòng, cân đối nhau (vd. 4 dòng → 2+2, 5 dòng → 3+2). */
@@ -588,7 +591,7 @@
    * ưu tiên sau dấu chấm/chấm than/hỏi, rồi dấu phẩy, chỗ xuống dòng, trước chữ viết hoa;
    * đồng thời cố gắng chia đều số chữ 2 bên. Mỗi phần được ngắt dòng lại cho vừa khung.
    */
-  function splitByWordCount(lines) {
+  function splitByWordCount(lines, allCaps = false) {
     if (countWords(lines) <= MAX_WORDS_PER_SLIDE) return [lines];
     // Trải phẳng thành danh sách token (giữ nguyên cụm nối bằng ~ làm 1 khối không tách)
     const words = [];
@@ -633,13 +636,13 @@
         groups[groups.length - 1].push(x.w);
       });
       return groups.flatMap(g => {
-        const out = wrapLine(g.join(" "));
+        const out = wrapLine(g.join(" "), allCaps);
         out[0] = HARD + out[0];
         return out;
       });
     };
     const a = toLines(words.slice(0, best.k)), b = toLines(words.slice(best.k));
-    return [...splitByWordCount(a), ...splitByWordCount(b)];
+    return [...splitByWordCount(a, allCaps), ...splitByWordCount(b, allCaps)];
   }
 
   function escapeHtml(s) {
@@ -647,16 +650,17 @@
   }
 
   const currentSlides = () =>
-    buildSlides($("lyrics").value, $("skipLabels").checked, $("twoVisual").checked, $("splitWords").checked);
+    buildSlides($("lyrics").value, $("skipLabels").checked, $("twoVisual").checked, $("splitWords").checked, $("allCaps").checked);
 
   /** Xây dựng toàn bộ deck slide (gồm cả slide tiêu đề & slide trống cuối) dùng chung cho xem trước và xuất PPTX. */
   function buildDeck() {
     const lyricSlides = currentSlides();
     if (!lyricSlides.length) return [];
     const deck = [];
+    const allCaps = $("allCaps").checked;
     const title = sanitizeXmlText($("title").value).replace(/\s+/g, " ").trim();
     if ($("titleSlide").checked && title) {
-      const titleLines = wrapLine(title).map(display);
+      const titleLines = wrapLine(title, allCaps).map(l => toDisplayCase(display(l), allCaps));
       if (titleLines.length) deck.push({ kind: "title", lines: titleLines });
     }
     lyricSlides.forEach(lines => deck.push({ kind: "lyric", lines }));
@@ -767,7 +771,7 @@
   }
 
   ["lyrics", "title"].forEach(id => $(id).addEventListener("input", schedulePreview));
-  ["skipLabels", "twoVisual", "splitWords", "titleSlide", "blankEnd"].forEach(id => {
+  ["skipLabels", "twoVisual", "splitWords", "allCaps", "titleSlide", "blankEnd"].forEach(id => {
     $(id).addEventListener("change", renderPreview);
   });
   $("makeBtn").addEventListener("click", makePptx);
@@ -935,6 +939,7 @@
       lyricsPh: "Dán lời bài hát vào đây...\n\nMỗi dòng = 1 câu hát.\nĐể 1 dòng trống giữa các đoạn (verse / chorus).",
       optTwo: "Tối đa 2 dòng / slide", optTwoSub: "Câu dài bị ngắt sẽ nằm riêng 1 slide",
       optWords: "Tự tách slide trên 12 chữ", optWordsSub: "Chia đôi tại dấu câu / chữ viết hoa (hợp với ProPresenter cỡ 95)",
+      optCaps: "Viết hoa tất cả (ALL CAPS)", optCapsSub: "Chuyển toàn bộ slide sang chữ in hoa (đo lại độ rộng chữ in hoa)",
       optTitle: "Slide tiêu đề", optTitleSub: "Thêm tên bài hát ở slide đầu",
       optBlank: "Slide trống ở cuối", optBlankSub: "Một slide đen để kết thúc",
       optLabels: "Bỏ nhãn đoạn",
@@ -968,6 +973,7 @@
       lyricsPh: "Paste the lyrics here...\n\nEach line = 1 lyric line.\nLeave a blank line between sections (verse / chorus).",
       optTwo: "Max 2 lines / slide", optTwoSub: "A long line that wraps gets its own slide",
       optWords: "Auto-split slides over 12 words", optWordsSub: "Splits at punctuation / capitalized words (fits ProPresenter size 95)",
+      optCaps: "ALL CAPS", optCapsSub: "Convert all slides to uppercase (measures uppercase width accurately)",
       optTitle: "Title slide", optTitleSub: "Show the song title on the first slide",
       optBlank: "Blank slide at end", optBlankSub: "A black slide to finish",
       optLabels: "Remove section labels",
