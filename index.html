@@ -327,7 +327,7 @@
     </div>
 
     <div class="opts">
-      <label class="opt"><span><b data-i18n="optTwo">Tối đa 2 dòng / slide</b><small data-i18n="optTwoSub">Câu dài bị ngắt sẽ nằm riêng 1 slide</small></span><input type="checkbox" id="twoVisual"></label>
+      <label class="opt"><span><b data-i18n="optTwo">Tối đa 2 dòng / slide</b><small data-i18n="optTwoSub">Câu dài bị ngắt sẽ nằm riêng 1 slide</small></span><input type="checkbox" id="twoVisual" checked></label>
       <label class="opt"><span><b data-i18n="optWords">Tự tách slide trên 12 chữ</b><small data-i18n="optWordsSub">Chia đôi tại dấu câu / chữ viết hoa (hợp với ProPresenter cỡ 95)</small></span><input type="checkbox" id="splitWords" checked></label>
       <label class="opt"><span><b data-i18n="optCaps">Viết hoa tất cả (ALL CAPS)</b><small data-i18n="optCapsSub">Chuyển toàn bộ slide sang chữ in hoa</small></span><input type="checkbox" id="allCaps" checked></label>
       <label class="opt"><span><b data-i18n="optTitle">Slide tiêu đề</b><small data-i18n="optTitleSub">Thêm tên bài hát ở slide đầu</small></span><input type="checkbox" id="titleSlide"></label>
@@ -405,14 +405,20 @@
 
   const LABEL_RE = /^\s*(\[[^\]]+\]|(verse|chorus|bridge|pre[- ]?chorus|intro|outro|tag|ending|interlude|refrain|v\d+|c\d+|đk|điệp khúc|phiên khúc|pk|câu|đoạn)\s*\d*\s*[:.\-]?\s*(x\s*\d+)?)\s*$/i;
   const PUNCT_END = /[,;:.!?…–—]$/;
-  // Những chữ thường mở đầu một cụm từ → không nên đứng cuối dòng (dính với chữ phía sau)
-  const LEADING_WORDS = new Set((
-    "và với khi mỗi mọi những các một của cho là trong ngoài nơi đến để như thì mà hay hoặc " +
-    "sẽ đã đang không chẳng chưa chớ đừng rất luôn hằng vẫn còn cũng bởi vì nếu dù tuy từ tới " +
-    "trên dưới giữa theo " +
-    "the a an and or of to in on at for with my your his our their i'm you're"
+  // Liên từ mở đầu vế câu mới → rất thích hợp để ngắt dòng / tách slide TRƯỚC các chữ này
+  const CLAUSE_STARTERS = new Set((
+    "và nhưng hay hoặc mà để khi vì bởi nếu dù tuy rồi nên thì " +
+    "and but or so yet when while where because since though although until before after if"
   ).split(/\s+/));
-  // Từ ghép thường gặp trong thánh ca → không bao giờ tách ra 2 dòng
+  // Giới từ / lượng từ / phó từ gắn chặt với chữ phía sau → KHÔNG bao giờ để đứng lẻ cuối dòng/slide
+  const TIGHT_PREFIXES = new Set((
+    "trong ngoài trên dưới giữa của với từ tới đến nơi theo bằng về tại cho cùng " +
+    "một những các mỗi mọi từng bao nhiều rất quá thật không chẳng chưa chớ đừng " +
+    "đã đang sẽ vẫn còn cũng luôn hằng là làm như " +
+    "the a an of to in on at for with from by my your his her our their this that these those " +
+    "i'm you're we're he's she's it's don't won't can't"
+  ).split(/\s+/));
+  // Từ ghép thường gặp trong thánh ca & dịp lễ → không bao giờ tách ra 2 dòng hay 2 slide
   const COMPOUNDS = new Set((
     "bao giờ|bao la|mãi mãi|đời đời|tình yêu|yêu thương|ân điển|thánh linh|chúa trời|giê xu|cứu chúa|" +
     "cứu rỗi|đơn chiếc|sợ chi|hằng bên|luôn luôn|vinh quang|ngợi khen|tôn vinh|thờ phượng|bình an|" +
@@ -420,13 +426,19 @@
     "thiên đàng|đất trời|muôn dân|muôn đời|con đường|cuộc đời|trái tim|tâm hồn|linh hồn|tấm lòng|" +
     "hằng ngày|mỗi ngày|gian nguy|nao núng|tin quyết|cậy trông|phán hứa|bên cạnh|khắp nơi|giờ đây|" +
     "ngày nay|hôm nay|thế gian|tội lỗi|chân lý|sự sống|phước hạnh|ơn phước|chúc tụng|cảm tạ|" +
-    "hát ca|ca ngợi|dâng lên|tình thương|mến yêu|đấng christ|lời chúa|ngợi ca"
+    "hát ca|ca ngợi|dâng lên|tình thương|mến yêu|đấng christ|lời chúa|ngợi ca|" +
+    "giáng sinh|năm mới|mùa đông|mùa xuân|đêm nay|đêm thánh|ngôi hai|cứu thế|thiên chúa|vua trời|" +
+    "hài nhi|máng cỏ|sao sáng|thiên sứ|mục đồng|trần gian|nhân gian|thế nhân|loài người|tôn thờ|" +
+    "chúc mừng|vui tươi|tươi sáng|ngọt ngào|dịu êm|yêu dấu|nhân ái|thánh khiết|vững tin|vui thay|" +
+    "hát vang|muôn loài|mọi dân|lỗi lầm|buông tha|giông bão|trượt ngã|thê lương|nhận ra|thức giấc|" +
+    "cơn mơ|cất tiếng|nguyện xin|cảm ơn|biết ơn|tạ ơn|ban cho|ngôi báu|thiên thu|vĩnh cửu|mừng anh|mừng em|" +
+    "mừng bạn|hạnh phúc|bình yên"
   ).split("|"));
   const clean = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}'’-]/gu, "").replace(/-/g, " ");
 
   /**
-   * Ngắt 1 câu thành các dòng hiển thị vừa khung, không để chữ lẻ loi.
-   * Ưu tiên ngắt sau dấu câu; nếu không có thì chia đôi cân bằng nhất.
+   * Ngắt 1 câu thành các dòng hiển thị vừa khung, ưu tiên giữ trọn cụm từ/vế câu
+   * hơn là chia đều máy móc.
    */
   function wrapLine(line, allCaps = false) {
     if (measure(line, allCaps) <= MAX_LINE_PT) return [line];
@@ -438,13 +450,14 @@
       const a = words.slice(0, k).join(" "), b = words.slice(k).join(" ");
       const wa = measure(a, allCaps), wb = measure(b, allCaps);
       const fits = wa <= MAX_LINE_PT && wb <= MAX_LINE_PT;
-      // điểm càng thấp càng tốt
-      let score = Math.abs(wa - wb);
-      if (PUNCT_END.test(words[k - 1])) score -= MAX_LINE_PT * 0.5; // thích ngắt sau dấu phẩy
+      // điểm càng thấp càng tốt; độ cân bằng chỉ là yếu tố phụ so với giữ trọn cụm từ
+      let score = Math.abs(wa - wb) * 0.6;
+      if (PUNCT_END.test(words[k - 1])) score -= MAX_LINE_PT * 0.6;
       const prev = clean(words[k - 1]), next = clean(words[k]);
-      if (LEADING_WORDS.has(prev)) score += MAX_LINE_PT * 0.3;       // đừng để "khi", "mỗi"... cuối dòng
-      else if (LEADING_WORDS.has(next)) score -= MAX_LINE_PT * 0.2;  // thích bắt đầu dòng mới bằng "khi", "và"...
-      if (COMPOUNDS.has(prev + " " + next)) score += MAX_LINE_PT * 0.6; // không tách từ ghép
+      if (CLAUSE_STARTERS.has(next)) score -= MAX_LINE_PT * 0.45;
+      if (TIGHT_PREFIXES.has(prev) || CLAUSE_STARTERS.has(prev)) score += MAX_LINE_PT * 0.85;
+      else if (TIGHT_PREFIXES.has(next)) score -= MAX_LINE_PT * 0.15;
+      if (COMPOUNDS.has(prev + " " + next)) score += MAX_LINE_PT * 0.95;
       if (!fits) score += MAX_LINE_PT * 10;
       if (!best || score < best.score) best = { score, a, b };
     }
@@ -543,30 +556,42 @@
         }
         if (curUnit.length) units.push(curUnit);
 
-        // Đảm bảo không unit nào vượt quá sức chứa tối đa của 1 slide (2 nếu bật twoVisual, ngược lại 3)
-        const safeUnits = units.flatMap(u => chunkEvenly(u, maxPerSlide));
+        const sentenceSplits =
+          units.length > 1 ||
+          visualLines.length > maxPerSlide ||
+          (splitWords && countWords(visualLines) > MAX_WORDS_PER_SLIDE);
 
-        // Đưa từng unit vào slide
-        for (const u of safeUnits) {
-          const full = twoVisual
-            ? slide.length + u.length > 2
-            : count >= LYRIC_LINES_PER_SLIDE || slide.length + u.length > MAX_VISUAL_LINES;
-
-          if (slide.length && full) {
+        if (sentenceSplits) {
+          // Câu dài tự tách thành 2+ slide → đứng riêng hẳn, không trộn phần đuôi với câu kế tiếp
+          if (slide.length) {
             slides.push(slide);
             slide = [];
             count = 0;
           }
-          slide.push(...u);
+          for (const u of units) slides.push(u);
+          continue;
         }
+
+        const combinedWords = splitWords ? countWords(slide) + countWords(visualLines) : 0;
+        const full =
+          count >= LYRIC_LINES_PER_SLIDE ||
+          slide.length + visualLines.length > maxPerSlide ||
+          (splitWords && combinedWords > MAX_WORDS_PER_SLIDE);
+
+        if (slide.length && full) {
+          slides.push(slide);
+          slide = [];
+          count = 0;
+        }
+        slide.push(...visualLines);
         count++;
       }
       if (slide.length) slides.push(slide);
     }
 
-    // Giữ nguyên dấu ~ trong quá trình tách theo số chữ để không cắt giữa cụm từ đã gắn
-    let processed = splitWords ? slides.flatMap(s => splitByWordCount(s, allCaps)) : slides;
-    // Chốt chặn cuối: không slide nào quá 3 dòng (hoặc 2 nếu bật "Tối đa 2 dòng"), chia đều các phần
+    // Tách theo cụm từ/vế câu tự nhiên khi slide vượt quá số chữ hoặc số dòng tối đa
+    let processed = slides.flatMap(s => splitSlideSmart(s, maxPerSlide, splitWords ? MAX_WORDS_PER_SLIDE : 0, allCaps));
+    // Chốt chặn cuối: không slide nào quá số dòng tối đa (2 hoặc 3)
     processed = processed.flatMap(s => chunkEvenly(s, maxPerSlide));
     return processed.map(s => s.map(l => toDisplayCase(display(l), allCaps)));
   }
@@ -580,19 +605,22 @@
     return out;
   }
 
-  // ---------- Tự tách slide quá nhiều chữ (ProPresenter cỡ 95 to hơn PowerPoint) ----------
+  // ---------- Tự tách slide quá nhiều chữ hoặc quá số dòng tại ranh giới cụm từ tự nhiên ----------
   const MAX_WORDS_PER_SLIDE = 12;
   const isWord = (w) => /[\p{L}\p{N}]/u.test(w);
   const tokenWordCount = (tok) => tok.split(GLUE).filter(isWord).length;
   const countWords = (lines) => lines.reduce((n, l) => n + l.split(" ").filter(Boolean).reduce((m, tok) => m + tokenWordCount(tok), 0), 0);
 
   /**
-   * Slide có hơn 12 chữ → chia thành nhiều slide tại điểm tự nhiên nhất:
-   * ưu tiên sau dấu chấm/chấm than/hỏi, rồi dấu phẩy, chỗ xuống dòng, trước chữ viết hoa;
-   * đồng thời cố gắng chia đều số chữ 2 bên. Mỗi phần được ngắt dòng lại cho vừa khung.
+   * Khi slide vượt quá maxWords (12 chữ) hoặc maxLines (2 dòng):
+   * ưu tiên ngắt ở dấu câu, Enter, liên từ mở đầu vế câu ("và", "nhưng", "để"...) hoặc chữ viết hoa;
+   * tuyệt đối tránh cắt giữa từ ghép hoặc bỏ giới từ/lượng từ lẻ loi cuối slide.
    */
-  function splitByWordCount(lines, allCaps = false) {
-    if (countWords(lines) <= MAX_WORDS_PER_SLIDE) return [lines];
+  function splitSlideSmart(lines, maxLines, maxWords, allCaps = false) {
+    const tooManyWords = maxWords > 0 && countWords(lines) > maxWords;
+    const tooManyLines = lines.length > maxLines;
+    if (!tooManyWords && !tooManyLines) return [lines];
+
     // Trải phẳng thành danh sách token (giữ nguyên cụm nối bằng ~ làm 1 khối không tách)
     const words = [];
     lines.forEach(l => {
@@ -600,7 +628,7 @@
       l.split(HARD).join("").split(" ").filter(Boolean).forEach((w, i, arr) =>
         words.push({ w, endOfLine: i === arr.length - 1, hardStart: i === 0 && hard }));
     });
-    if (words.length < 2) return [lines];
+    if (words.length < 2) return chunkEvenly(lines, maxLines);
 
     // Số chữ thật (tính cả các chữ bên trong cụm ~) tính đến hết vị trí k
     const real = [];
@@ -612,23 +640,28 @@
       const left = real[k - 1], right = total - left;
       if (!left || !right) continue;
       const prevW = display(words[k - 1].w), nextW = display(words[k].w);
-      let score = Math.abs(left - right);
-      if (/[.!?…]["'”’)]*$/.test(prevW)) score -= 6;        // hết câu
-      else if (/[,;:–—]["'”’)]*$/.test(prevW)) score -= 4;  // dấu phẩy
-      if (words[k].hardStart) score -= 6;                    // người dùng đã nhấn Enter ở đây
-      else if (words[k - 1].endOfLine) score -= 1;           // chỗ tự xuống dòng
-      if (/^["'“‘(]*\p{Lu}/u.test(nextW)) score -= 3;        // chữ sau viết hoa → đầu câu mới
       const p = clean(prevW.split(" ").pop()), n = clean(nextW.split(" ")[0]);
-      if (LEADING_WORDS.has(p)) score += 3;                  // đừng để "và", "the"... cuối slide
-      if (COMPOUNDS.has(p + " " + n)) score += 5;            // không tách từ ghép
-      if (left > MAX_WORDS_PER_SLIDE) score += 2;            // phần nào vẫn quá dài → phải chia tiếp
-      if (right > MAX_WORDS_PER_SLIDE) score += 2;
+
+      let score = Math.abs(left - right) * 0.6;
+      if (/[.!?…]["'”’)]*$/.test(prevW)) score -= 10;        // hết câu
+      else if (/[,;:–—]["'”’)]*$/.test(prevW)) score -= 7;   // dấu phẩy / ngắt vế
+      if (words[k].hardStart) score -= 9;                    // người dùng đã nhấn Enter ở đây
+      else if (words[k - 1].endOfLine) score -= 0.5;         // chỗ tự xuống dòng
+      if (CLAUSE_STARTERS.has(n)) score -= 6;                // vế câu mới: "và", "nhưng", "khi"...
+      else if (TIGHT_PREFIXES.has(n)) score -= 1.5;          // mở đầu cụm giới từ: "trong hy vọng"...
+      if (/^["'“‘(]*\p{Lu}/u.test(nextW) && !COMPOUNDS.has(p + " " + n) && !TIGHT_PREFIXES.has(p)) {
+        score -= 3;                                          // chữ viết hoa đầu câu mới (không cắt tên riêng/từ ghép)
+      }
+      if (TIGHT_PREFIXES.has(p) || CLAUSE_STARTERS.has(p)) score += 10; // không bỏ lẻ "trong", "một", "và"... cuối slide
+      if (COMPOUNDS.has(p + " " + n)) score += 12;           // không tách từ ghép: "hy vọng", "năm mới", "giáng sinh"...
+      if (maxWords && left > maxWords) score += 4;           // phần nào vẫn quá dài → phải chia tiếp
+      if (maxWords && right > maxWords) score += 4;
+      if (left < 2 || right < 2) score += 8;                 // tránh slide chỉ có 1 chữ lẻ loi
       if (!best || score < best.score) best = { score, k };
     }
-    if (!best) return [lines];
+    if (!best) return chunkEvenly(lines, maxLines);
 
-    // Mỗi phần ngắn hơn → ngắt dòng lại cho cân đối (tránh dòng lẻ "For all"),
-    // nhưng vẫn giữ nguyên các chỗ người dùng đã nhấn Enter.
+    // Ngắt dòng lại cho từng phần, giữ nguyên các chỗ người dùng đã nhấn Enter.
     const toLines = (ws) => {
       const groups = [];
       ws.forEach((x, i) => {
@@ -642,7 +675,7 @@
       });
     };
     const a = toLines(words.slice(0, best.k)), b = toLines(words.slice(best.k));
-    return [...splitByWordCount(a, allCaps), ...splitByWordCount(b, allCaps)];
+    return [...splitSlideSmart(a, maxLines, maxWords, allCaps), ...splitSlideSmart(b, maxLines, maxWords, allCaps)];
   }
 
   function escapeHtml(s) {
