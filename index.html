@@ -785,8 +785,6 @@
 
   let previewTimer = null;
   function schedulePreview() {
-    safeSetStorage("lyricsDraftTitle", $("title").value);
-    safeSetStorage("lyricsDraftText", $("lyrics").value);
     if (!$("lyrics").value.trim() && importState) {
       importState = null;
       renderImportStatus();
@@ -906,8 +904,6 @@
       const rawText = sections.map(s => s.join("\n")).join("\n\n");
       $("lyrics").value = mergeContinuationLines(rawText.replace(/\r\n?/g, "\n").split("\n")).join("\n");
       $("title").value = sanitizeXmlText(file.name.replace(/\.pptx$/i, "")).trim();
-      safeSetStorage("lyricsDraftTitle", $("title").value);
-      safeSetStorage("lyricsDraftText", $("lyrics").value);
       renderPreview();
       importState = { key: "importDone", vars: { file: file.name, slides: slideCount, lines } };
     } catch (err) {
@@ -1064,11 +1060,14 @@
     }, 4500);
   }
 
-  // Khôi phục bản nháp nếu lỡ tải lại trang
-  const savedTitle = safeGetStorage("lyricsDraftTitle");
-  const savedLyrics = safeGetStorage("lyricsDraftText");
-  if (savedTitle) $("title").value = savedTitle;
-  if (savedLyrics) $("lyrics").value = savedLyrics;
+  // Luôn làm mới trang khi tải lại (xóa bản nháp cũ & không giữ dữ liệu form của trình duyệt)
+  try {
+    localStorage.removeItem("lyricsDraftTitle");
+    localStorage.removeItem("lyricsDraftText");
+  } catch {}
+  $("title").value = "";
+  $("lyrics").value = "";
+  $("pptxFile").value = "";
 
   applyLang(lang);
 </script>
