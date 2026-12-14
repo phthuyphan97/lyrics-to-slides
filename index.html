@@ -432,7 +432,9 @@
     "chúc mừng|vui tươi|tươi sáng|ngọt ngào|dịu êm|yêu dấu|nhân ái|thánh khiết|vững tin|vui thay|" +
     "hát vang|muôn loài|mọi dân|lỗi lầm|buông tha|giông bão|trượt ngã|thê lương|nhận ra|thức giấc|" +
     "cơn mơ|cất tiếng|nguyện xin|cảm ơn|biết ơn|tạ ơn|ban cho|ngôi báu|thiên thu|vĩnh cửu|mừng anh|mừng em|" +
-    "mừng bạn|hạnh phúc|bình yên|" +
+    "mừng bạn|hạnh phúc|bình yên|nhiệm mầu|nhiệm màu|linh thiêng|đêm đông|người ơi|giao hòa|an hòa|" +
+    "kính mến|cất bước|lắng tai|ngước lên|vui lên|huy hoàng|thiên thần|thiên cung|nhân thế|tin yêu|" +
+    "mong chờ|lấp lánh|rộn ràng|réo rắt|dồn dập|chuông vàng|hợp lòng|tìm về|mau mau|" +
     // Cụm tiếng Anh thường gặp (dịp lễ & thờ phượng)
     "a merry|merry christmas|happy new|new year|happy christmas|christmas day|christmas eve|silent night|" +
     "holy night|holy spirit|holy ghost|jesus christ|lord jesus|son of|amazing grace|hallelujah amen|" +
@@ -455,14 +457,16 @@
       const a = words.slice(0, k).join(" "), b = words.slice(k).join(" ");
       const wa = measure(a, allCaps), wb = measure(b, allCaps);
       const fits = wa <= MAX_LINE_PT && wb <= MAX_LINE_PT;
-      // điểm càng thấp càng tốt; độ cân bằng chỉ là yếu tố phụ so với giữ trọn cụm từ
+      // điểm càng thấp càng tốt; độ cân bằng chỉ là yếu tố phụ so với dấu câu & giữ trọn cụm từ
       let score = Math.abs(wa - wb) * 0.6;
-      if (PUNCT_END.test(words[k - 1])) score -= MAX_LINE_PT * 0.6;
+      const endsPunct = PUNCT_END.test(words[k - 1]);
+      if (endsPunct) score -= MAX_LINE_PT * 0.75;
       const prev = clean(words[k - 1]), next = clean(words[k]);
       if (CLAUSE_STARTERS.has(next)) score -= MAX_LINE_PT * 0.45;
-      if (TIGHT_PREFIXES.has(prev) || CLAUSE_STARTERS.has(prev)) score += MAX_LINE_PT * 0.85;
+      // Chỉ phạt giới từ/liên từ đứng cuối dòng khi KHÔNG có dấu câu (vd. "VỀ," là hết vế, không phải giới từ)
+      if (!endsPunct && (TIGHT_PREFIXES.has(prev) || CLAUSE_STARTERS.has(prev))) score += MAX_LINE_PT * 0.85;
       else if (TIGHT_PREFIXES.has(next)) score -= MAX_LINE_PT * 0.15;
-      if (COMPOUNDS.has(prev + " " + next)) score += MAX_LINE_PT * 0.95;
+      if (!endsPunct && COMPOUNDS.has(prev + " " + next)) score += MAX_LINE_PT * 0.95;
       if (!fits) score += MAX_LINE_PT * 10;
       if (!best || score < best.score) best = { score, a, b };
     }
@@ -549,20 +553,7 @@
         if (visualLines.length > 1) lastStats.wrapped++;
         visualLines[0] = HARD + visualLines[0];
 
-        // Tách các dòng hiển thị thành các unit tại dấu câu
-        const units = [];
-        let curUnit = [];
-        for (const vl of visualLines) {
-          curUnit.push(vl);
-          if (PUNCT_END.test(display(vl))) {
-            units.push(curUnit);
-            curUnit = [];
-          }
-        }
-        if (curUnit.length) units.push(curUnit);
-
         const sentenceSplits =
-          units.length > 1 ||
           visualLines.length > maxPerSlide ||
           (splitWords && countWords(visualLines) > MAX_WORDS_PER_SLIDE);
 
@@ -573,7 +564,7 @@
             slide = [];
             count = 0;
           }
-          for (const u of units) slides.push(u);
+          slides.push(visualLines);
           continue;
         }
 
@@ -648,6 +639,7 @@
       const p = clean(prevW.split(" ").pop()), n = clean(nextW.split(" ")[0]);
 
       let score = Math.abs(left - right) * 0.6;
+      const endsPunct = /[,;:.!?…–—]["'”’)]*$/.test(prevW);
       if (/[.!?…]["'”’)]*$/.test(prevW)) score -= 10;        // hết câu
       else if (/[,;:–—]["'”’)]*$/.test(prevW)) score -= 7;   // dấu phẩy / ngắt vế
       if (words[k].hardStart) score -= 9;                    // người dùng đã nhấn Enter ở đây
@@ -657,8 +649,8 @@
       if (/^["'“‘(]*\p{Lu}/u.test(nextW) && !COMPOUNDS.has(p + " " + n) && !TIGHT_PREFIXES.has(p)) {
         score -= 3;                                          // chữ viết hoa đầu câu mới (không cắt tên riêng/từ ghép)
       }
-      if (TIGHT_PREFIXES.has(p) || CLAUSE_STARTERS.has(p)) score += 10; // không bỏ lẻ "trong", "một", "và"... cuối slide
-      if (COMPOUNDS.has(p + " " + n)) score += 12;           // không tách từ ghép: "hy vọng", "năm mới", "giáng sinh"...
+      if (!endsPunct && (TIGHT_PREFIXES.has(p) || CLAUSE_STARTERS.has(p))) score += 10; // không bỏ lẻ "trong", "một", "và"... cuối slide
+      if (!endsPunct && COMPOUNDS.has(p + " " + n)) score += 12; // không tách từ ghép: "hy vọng", "năm mới", "nhiệm mầu"...
       if (maxWords && left > maxWords) score += 4;           // phần nào vẫn quá dài → phải chia tiếp
       if (maxWords && right > maxWords) score += 4;
       if (left < 2 || right < 2) score += 8;                 // tránh slide chỉ có 1 chữ lẻ loi
